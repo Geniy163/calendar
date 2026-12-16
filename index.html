@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Общий календарь</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --radius: 12px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .app { max-width: 1280px; margin: 0 auto; padding: 16px; }
+
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 12px; margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 1.35rem; font-weight: 700; }
+    .sync-badge {
+      font-size: 0.78rem; padding: 4px 10px; border-radius: 999px;
+      font-weight: 600; background: #fef3c7; color: #92400e;
+    }
+    .sync-badge.online { background: #dcfce7; color: #166534; }
+    .top-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    button, .btn {
+      font: inherit; border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); padding: 8px 13px; border-radius: 9px; cursor: pointer;
+      transition: 0.15s ease; display: inline-flex; align-items: center;
+      gap: 6px; font-size: 0.9rem; font-weight: 500;
+    }
+    button:hover, .btn:hover { background: var(--surface-2); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-sm { padding: 5px 10px; font-size: 0.82rem; }
+
+    .controls {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;
+    }
+    .controls-row {
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 10px;
+    }
+    .nav-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .period-label {
+      font-size: 1.06rem; font-weight: 700; min-width: 170px;
+      text-align: center; text-transform: capitalize;
+    }
+    .view-switcher {
+      display: inline-flex; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px;
+    }
+    .view-btn { border: none; background: transparent; padding: 6px 12px; border-radius: 7px; font-size: 0.86rem; }
+    .view-btn.active { background: var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,0.08); font-weight: 600; }
+
+    .search-box { flex: 1; min-width: 190px; max-width: 300px; }
+    .search-box input {
+      width: 100%; padding: 8px 12px; border: 1px solid var(--border);
+      border-radius: 9px; font: inherit; font-size: 0.9rem; background: var(--surface-2);
+    }
+    .search-box input:focus { outline: 2px solid #bfdbfe; border-color: var(--primary); background: #fff; }
+
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .filter-chip {
+      padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--border);
+      background: var(--surface); font-size: 0.86rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 7px; user-select: none;
+      opacity: 0.45; transition: 0.15s ease;
+    }
+    .filter-chip.active { opacity: 1; background: var(--surface-2); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    .calendar-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+    }
+
+    /* Месяц */
+    .month-weekdays, .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+    .month-weekdays { background: var(--surface-2); border-bottom: 1px solid var(--border); }
+    .month-weekdays div { padding: 9px 6px; text-align: center; font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+    .day-cell {
+      min-height: 112px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      padding: 6px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; min-width: 0;
+    }
+    .day-cell:nth-child(7n) { border-right: none; }
+    .day-cell:hover { background: #f8fafc; }
+    .day-cell.other-month { background: #fafafa; color: #94a3b8; }
+    .day-cell.weekend { background: #fcfcfd; }
+    .day-cell.today .day-num { background: var(--primary); color: #fff; }
+    .day-header { display: flex; align-items: center; justify-content: space-between; }
+    .day-num {
+      font-size: 0.85rem; font-weight: 700; width: 26px; height: 26px;
+      border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .quick-add {
+      opacity: 0; border: none; background: transparent; color: var(--muted);
+      padding: 0 4px; font-size: 1rem; line-height: 1;
+    }
+    .day-cell:hover .quick-add { opacity: 1; }
+    .ev-pill {
+      font-size: 0.77rem; padding: 3px 6px; border-radius: 6px; color: #fff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      cursor: pointer; display: flex; align-items: center; gap: 4px; font-weight: 500;
+    }
+    .ev-pill:hover { filter: brightness(0.92); }
+    .ev-time { opacity: 0.88; font-size: 0.72rem; }
+    .more-link { font-size: 0.75rem; color: var(--primary); font-weight: 600; padding: 2px 4px; }
+
+    /* Неделя */
+    .week-grid { display: grid; grid-template-columns: repeat(7, 1fr); min-height: 460px; }
+    .week-col { border-right: 1px solid var(--border); display: flex; flex-direction: column; min-width: 0; }
+    .week-col:last-child { border-right: none; }
+    .week-col-head {
+      padding: 10px 8px; background: var(--surface-2); border-bottom: 1px solid var(--border);
+      text-align: center; cursor: pointer;
+    }
+    .week-col-head.today { background: #eff6ff; color: var(--primary); }
+    .week-col-day { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .week-col-date { font-size: 1.05rem; font-weight: 700; }
+    .week-col-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .week-card {
+      padding: 8px; border-radius: 9px; border-left: 4px solid var(--primary);
+      background: var(--surface-2); cursor: pointer; font-size: 0.83rem;
+    }
+    .week-card:hover { background: #f1f5f9; }
+    .week-card-title { font-weight: 700; margin: 2px 0; word-break: break-word; }
+    .week-card-meta { font-size: 0.75rem; color: var(--muted); }
+
+    /* Список */
+    .agenda-list { padding: 14px; display: flex; flex-direction: column; gap: 16px; }
+    .agenda-group-title {
+      font-size: 0.92rem; font-weight: 700; color: var(--muted);
+      margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border); text-transform: capitalize;
+    }
+    .agenda-group-title.today { color: var(--primary); }
+    .agenda-item {
+      display: flex; gap: 12px; padding: 11px 12px; border: 1px solid var(--border);
+      border-left: 5px solid var(--primary); border-radius: 10px; margin-bottom: 8px;
+      cursor: pointer; background: var(--surface);
+    }
+    .agenda-item:hover { background: var(--surface-2); }
+    .agenda-time { min-width: 96px; font-size: 0.84rem; font-weight: 600; color: var(--muted); }
+    .agenda-main { flex: 1; min-width: 0; }
+    .agenda-title { font-weight: 700; font-size: 0.96rem; }
+    .agenda-sub { font-size: 0.83rem; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .person-tag {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem;
+      font-weight: 700; padding: 2px 8px; border-radius: 999px; color: #fff;
+    }
+    .empty-state { text-align: center; padding: 48px 16px; color: var(--muted); }
+
+    /* Модалки */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.48);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: 14px; width: 100%; max-width: 540px;
+      max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.22);
+    }
+    .modal-header {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-header h2 { margin: 0; font-size: 1.1rem; }
+    .close-btn { border: none; background: transparent; font-size: 1.35rem; padding: 2px 8px; color: var(--muted); }
+    .modal-body { padding: 16px 18px; }
+    .modal-footer {
+      padding: 12px 18px; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+    }
+
+    /* Форма */
+    .form-group { margin-bottom: 13px; }
+    .form-group label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 5px; color: #334155; }
+    .form-group input[type="text"],
+    .form-group input[type="date"],
+    .form-group input[type="time"],
+    .form-group select,
+    .form-group textarea {
+      width: 100%; padding: 9px 11px; border: 1px solid var(--border);
+      border-radius: 9px; font: inherit; font-size: 0.92rem; background: #fff;
+    }
+    .form-group textarea { min-height: 92px; resize: vertical; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; user-select: none; }
+    .person-selector { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .person-option input { display: none; }
+    .person-option span {
+      display: flex; align-items: center; gap: 8px; padding: 9px 11px;
+      border: 1.5px solid var(--border); border-radius: 10px; cursor: pointer;
+      font-weight: 600; font-size: 0.9rem;
+    }
+    .person-option input:checked + span {
+      border-color: var(--sel-color);
+      background: color-mix(in srgb, var(--sel-color) 11%, white);
+    }
+
+    .detail-row { margin-bottom: 12px; font-size: 0.94rem; }
+    .detail-label {
+      font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.03em; color: var(--muted); margin-bottom: 3px;
+    }
+    .detail-notes {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; word-break: break-word;
+    }
+    .detail-notes a { color: var(--primary); }
+
+    @media (max-width: 860px) {
+      .app { padding: 10px; }
+      .day-cell { min-height: 76px; padding: 4px; }
+      .ev-pill { font-size: 0.7rem; padding: 2px 4px; }
+      .ev-time { display: none; }
+      .week-grid { grid-template-columns: 1fr; }
+      .week-col { border-right: none; border-bottom: 1px solid var(--border); }
+      .week-col-head { display: flex; align-items: center; justify-content: space-between; text-align: left; }
+      .form-row { grid-template-columns: 1fr; }
+      .agenda-item { flex-direction: column; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>📅 Общий календарь</h1>
+        <span id="syncStatus" class="sync-badge">Локальный режим</span>
+      </div>
+      <div class="top-actions">
+        <button id="exportBtn" class="btn-sm" title="Скачать резервную копию">⬇ Экспорт</button>
+        <label class="btn btn-sm" title="Загрузить из JSON">
+          ⬆ Импорт
+          <input id="importInput" type="file" accept="application/json" style="display:none" />
+        </label>
+        <button id="addEventBtn" class="btn-primary">+ Новое событие</button>
+      </div>
+    </header>
+
+    <section class="controls">
+      <div class="controls-row">
+        <div class="nav-group">
+          <button id="prevBtn" title="Назад">←</button>
+          <button id="todayBtn">Сегодня</button>
+          <button id="nextBtn" title="Вперёд">→</button>
+          <div id="periodLabel" class="period-label"></div>
+        </div>
+
+        <div class="view-switcher">
+          <button class="view-btn active" data-view="month">Месяц</button>
+          <button class="view-btn" data-view="week">Неделя</button>
+          <button class="view-btn" data-view="agenda">Список</button>
+        </div>
+
+        <div class="search-box">
+          <input id="searchInput" type="search" placeholder="Поиск: название, место, заметки..." />
+        </div>
+      </div>
+
+      <div id="personFilters" class="filters"></div>
+    </section>
+
+    <main id="calendarContainer" class="calendar-card"></main>
+  </div>
+
+  <!-- Модалка дня -->
+  <div id="dayModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="dayModalTitle"></h2>
+        <button class="close-btn" data-close="dayModal">×</button>
+      </div>
+      <div id="dayModalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button class="btn-primary" id="dayModalAddBtn">+ Добавить на этот день</button>
+        <button data-close="dayModal">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка просмотра события -->
+  <div id="detailModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="detailModalTitle">Событие</h2>
+        <button class="close-btn" data-close="detailModal">×</button>
+      </div>
+      <div id="detailModalBody" class="modal-body"></div>
+      <div id="detailModalFooter" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Модалка создания / редактирования -->
+  <div id="formModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="formModalTitle">Новое событие</h2>
+        <button class="close-btn" data-close="formModal">×</button>
+      </div>
+      <form id="eventForm">
+        <div class="modal-body">
+          <input type="hidden" id="evId" />
+
+          <div class="form-group">
+            <label>Участник</label>
+            <div id="personSelector" class="person-selector"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="evTitle">Название *</label>
+            <input id="evTitle" type="text" required placeholder="Например: Вылет в Сочи / Стоматолог / Тренировка" />
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-row">
+              <input id="evAllDay" type="checkbox" />
+              Весь день (без привязки ко времени)
+            </label>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="evStartDate">Дата начала *</label>
+              <input id="evStartDate" type="date" required />
+            </div>
+            <div class="form-group" id="startTimeWrap">
+              <label for="evStartTime">Время начала</label>
+              <input id="evStartTime" type="time" value="10:00" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="evEndDate">Дата окончания *</label>
+              <input id="evEndDate" type="date" required />
+            </div>
+            <div class="form-group" id="endTimeWrap">
+              <label for="evEndTime">Время окончания</label>
+              <input id="evEndTime" type="time" value="11:00" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="evLocation">Место</label>
+            <input id="evLocation" type="text" placeholder="Адрес, аэропорт, офис или ссылка на звонок" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="evRecurrence">Повторение</label>
+              <select id="evRecurrence">
+                <option value="none">Не повторяется</option>
+                <option value="daily">Ежедневно</option>
+                <option value="weekdays">По будням (Пн–Пт)</option>
+                <option value="weekends">По выходным (Сб–Вс)</option>
+                <option value="monthly">Ежемесячно</option>
+                <option value="yearly">Ежегодно</option>
+              </select>
+            </div>
+            <div class="form-group" id="repeatUntilWrap" style="display:none">
+              <label for="evRepeatUntil">Повторять до (необязательно)</label>
+              <input id="evRepeatUntil" type="date" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="evNotes">Доп. информация (билеты, документы, заметки)</label>
+            <textarea id="evNotes" placeholder="Номера броней, ссылки на билеты/документы, список вещей..."></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" data-close="formModal">Отмена</button>
+          <button type="submit" class="btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (для синхронизации между всеми участниками) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    // =========================================================================
+    // ОБЛАЧНАЯ СИНХРОНИЗАЦИЯ (Firebase Realtime Database)
+    // Вставьте свой firebaseConfig из консоли Firebase, чтобы изменения видели все.
+    // Если оставить пустым — работает локально через localStorage.
+    // =========================================================================
+    const FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      databaseURL: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    const PEOPLE = [
+      { id: "alexey",    name: "Алексей",   color: "#2563eb" },
+      { id: "ivan",      name: "Иван",      color: "#059669" },
+      { id: "anastasia", name: "Анастасия", color: "#db2777" },
+      { id: "evgeny",    name: "Евгений",   color: "#d97706" }
+    ];
+
+    const RECURRENCE_LABELS = {
+      none: "Не повторяется",
+      daily: "Ежедневно",
+      weekdays: "По будням (Пн–Пт)",
+      weekends: "По выходным (Сб–Вс)",
+      monthly: "Ежемесячно",
+      yearly: "Ежегодно"
+    };
+
+    const WEEKDAYS_SHORT = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+    const MONTHS_NOM = [
+      "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+      "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
+    ];
+    const LOCAL_KEY = "shared_calendar_4p_v1";
+
+    const state = {
+      events: [],
+      view: "month",
+      anchorDate: new Date(),
+      activePeople: new Set(PEOPLE.map(p => p.id)),
+      search: "",
+      dbRef: null,
+      isOnline: false,
+      selectedDayStr: null
+    };
+
+    // --- Работа с датами ---
+    const pad = n => String(n).padStart(2, "0");
+    const formatDateStr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    function parseDateStr(str) {
+      const [y, m, d] = str.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function addDays(d, days) {
+      const c = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      c.setDate(c.getDate() + days);
+      return c;
+    }
+    const diffDays = (a, b) => Math.round((parseDateStr(b) - parseDateStr(a)) / 86400000);
+    const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
+    function getMonday(d) {
+      const c = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      c.setDate(c.getDate() - ((c.getDay() + 6) % 7));
+      return c;
+    }
+    const formatHumanDate = str => parseDateStr(str).toLocaleDateString("ru-RU", {
+      weekday: "long", day: "numeric", month: "long", year: "numeric"
+    });
+    const formatShortDate = str => parseDateStr(str).toLocaleDateString("ru-RU", {
+      day: "numeric", month: "short"
+    });
+    const getPerson = id => PEOPLE.find(p => p.id === id) || PEOPLE[0];
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+    function linkifyText(str) {
+      return escapeHtml(str)
+        .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>')
+        .replace(/\n/g, "<br>");
+    }
+    const generateId = () => "ev_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+
+    function normalizeEvent(raw) {
+      const exc = raw.exceptions;
+      return {
+        id: raw.id || generateId(),
+        personId: raw.personId || PEOPLE[0].id,
+        title: raw.title || "Без названия",
+        allDay: Boolean(raw.allDay),
+        startDate: raw.startDate,
+        startTime: raw.startTime || "10:00",
+        endDate: raw.endDate || raw.startDate,
+        endTime: raw.endTime || "11:00",
+        location: raw.location || "",
+        recurrence: raw.recurrence || "none",
+        repeatUntil: raw.repeatUntil || "",
+        notes: raw.notes || "",
+        exceptions: Array.isArray(exc) ? exc : (exc ? Object.values(exc) : []),
+        updatedAt: raw.updatedAt || Date.now()
+      };
+    }
+
+    // --- Хранилище (Firebase / localStorage) ---
+    function initStorage() {
+      const badge = document.getElementById("syncStatus");
+      const hasConfig = FIREBASE_CONFIG.databaseURL && !FIREBASE_CONFIG.databaseURL.includes("YOUR_");
+
+      if (hasConfig && typeof firebase !== "undefined") {
+        try {
+          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+          state.dbRef = firebase.database().ref("calendar_events");
+          state.isOnline = true;
+          badge.textContent = "Онлайн-синхронизация";
+          badge.classList.add("online");
+
+          state.dbRef.on("value", snap => {
+            const val = snap.val();
+            state.events = val ? Object.values(val).map(normalizeEvent) : [];
+            render();
+            if (state.selectedDayStr && document.getElementById("dayModal").classList.contains("open")) {
+              openDayModal(state.selectedDayStr);
+            }
+          });
+          return;
+        } catch (e) {
+          console.error("Ошибка Firebase:", e);
+        }
+      }
+
+      badge.textContent = "Локальный режим";
+      try {
+        const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+        state.events = Array.isArray(saved) ? saved.map(normalizeEvent) : [];
+      } catch {
+        state.events = [];
+      }
+      render();
+    }
+
+    function saveEvent(ev) {
+      const item = normalizeEvent({ ...ev, updatedAt: Date.now() });
+      if (state.isOnline && state.dbRef) {
+        state.dbRef.child(item.id).set(item);
+      } else {
+        const i = state.events.findIndex(e => e.id === item.id);
+        if (i >= 0) state.events[i] = item;
+        else state.events.push(item);
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(state.events));
+        render();
+      }
+    }
+
+    function deleteEvent(id) {
+      if (state.isOnline && state.dbRef) {
+        state.dbRef.child(id).remove();
+      } else {
+        state.events = state.events.filter(e => e.id !== id);
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(state.events));
+        render();
+      }
+    }
+
+    function excludeOccurrence(id, occStartStr) {
+      const ev = state.events.find(e => e.id === id);
+      if (!ev) return;
+      const exceptions = Array.from(new Set([...(ev.exceptions || []), occStartStr]));
+      saveEvent({ ...ev, exceptions });
+    }
+
+    // --- Повторения и расчёт событий по дням ---
+    function matchesRecurrenceStart(ev, d) {
+      const ds = formatDateStr(d);
+      if (ds < ev.startDate) return false;
+      if (ev.repeatUntil && ds > ev.repeatUntil) return false;
+      if (ev.exceptions && ev.exceptions.includes(ds)) return false;
+
+      const dow = d.getDay();
+      if (ev.recurrence === "daily") return true;
+      if (ev.recurrence === "weekdays") return dow >= 1 && dow <= 5;
+      if (ev.recurrence === "weekends") return dow === 0 || dow === 6;
+
+      const orig = parseDateStr(ev.startDate);
+      if (ev.recurrence === "monthly") {
+        return d.getDate() === Math.min(orig.getDate(), daysInMonth(d.getFullYear(), d.getMonth()));
+      }
+      if (ev.recurrence === "yearly") {
+        return d.getMonth() === orig.getMonth() &&
+               d.getDate() === Math.min(orig.getDate(), daysInMonth(d.getFullYear(), d.getMonth()));
+      }
+      return false;
+    }
+
+    function getOccurrencesByDay(rangeStart, rangeEnd) {
+      const map = new Map();
+      const q = state.search.trim().toLowerCase();
+      const filtered = state.events.filter(ev => {
+        if (!state.activePeople.has(ev.personId)) return false;
+        if (!q) return true;
+        return `${ev.title} ${ev.location} ${ev.notes} ${getPerson(ev.personId).name}`.toLowerCase().includes(q);
+      });
+
+      const totalDays = Math.round((rangeEnd - rangeStart) / 86400000);
+      for (let i = 0; i <= totalDays; i++) {
+        const day = addDays(rangeStart, i);
+        const dayStr = formatDateStr(day);
+        const list = [];
+
+        for (const ev of filtered) {
+          const duration = Math.max(0, diffDays(ev.startDate, ev.endDate));
+          if (ev.recurrence === "none") {
+            if (dayStr >= ev.startDate && dayStr <= ev.endDate) {
+              list.push({ event: ev, occStart: ev.startDate, occEnd: ev.endDate });
+            }
+          } else {
+            const maxOffset = Math.min(duration, 14);
+            for (let off = 0; off <= maxOffset; off++) {
+              const cand = addDays(day, -off);
+              if (matchesRecurrenceStart(ev, cand)) {
+                list.push({
+                  event: ev,
+                  occStart: formatDateStr(cand),
+                  occEnd: formatDateStr(addDays(cand, duration))
+                });
+                break;
+              }
+            }
+          }
+        }
+
+        list.sort((a, b) => {
+          if (a.event.allDay !== b.event.allDay) return a.event.allDay ? -1 : 1;
+          if (a.event.startTime !== b.event.startTime) return a.event.startTime.localeCompare(b.event.startTime);
+          return a.event.title.localeCompare(b.event.title, "ru");
+        });
+        map.set(dayStr, list);
+      }
+      return map;
+    }
+
+    // --- Рендер ---
+    function renderFilters() {
+      const box = document.getElementById("personFilters");
+      const allOn = state.activePeople.size === PEOPLE.length;
+      box.innerHTML =
+        `<button type="button" class="filter-chip ${allOn ? "active" : ""}" data-person="all">Все (4)</button>` +
+        PEOPLE.map(p => {
+          const on = state.activePeople.has(p.id);
+          return `<button type="button" class="filter-chip ${on ? "active" : ""}" data-person="${p.id}" style="border-color:${on ? p.color : "var(--border)"}">
+            <span class="dot" style="background:${p.color}"></span>${p.name}
+          </button>`;
+        }).join("");
+
+      box.querySelectorAll(".filter-chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.person;
+          if (id === "all") state.activePeople = new Set(PEOPLE.map(p => p.id));
+          else if (state.activePeople.has(id) && state.activePeople.size > 1) state.activePeople.delete(id);
+          else state.activePeople.add(id);
+          renderFilters();
+          render();
+        });
+      });
+    }
+
+    function renderPersonSelector() {
+      document.getElementById("personSelector").innerHTML = PEOPLE.map((p, idx) => `
+        <label class="person-option" style="--sel-color:${p.color}">
+          <input type="radio" name="evPerson" value="${p.id}" ${idx === 0 ? "checked" : ""} />
+          <span><span class="dot" style="background:${p.color}"></span>${p.name}</span>
+        </label>
+      `).join("");
+    }
+
+    function render() {
+      const label = document.getElementById("periodLabel");
+      const container = document.getElementById("calendarContainer");
+
+      if (state.view === "month") {
+        const y = state.anchorDate.getFullYear(), m = state.anchorDate.getMonth();
+        label.textContent = `${MONTHS_NOM[m]} ${y}`;
+        renderMonthView(container, y, m);
+      } else if (state.view === "week") {
+        const mon = getMonday(state.anchorDate), sun = addDays(mon, 6);
+        label.textContent = `${formatShortDate(formatDateStr(mon))} — ${formatShortDate(formatDateStr(sun))} ${sun.getFullYear()}`;
+        renderWeekView(container, mon, sun);
+      } else {
+        const start = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth(), state.anchorDate.getDate());
+        label.textContent = "Ближайшие 60 дней";
+        renderAgendaView(container, start, addDays(start, 60));
+      }
+    }
+
+    function renderMonthView(container, year, month) {
+      const gridStart = getMonday(new Date(year, month, 1));
+      const occMap = getOccurrencesByDay(gridStart, addDays(gridStart, 41));
+      const todayStr = formatDateStr(new Date());
+
+      let html = `<div class="month-weekdays">${WEEKDAYS_SHORT.map(d => `<div>${d}</div>`).join("")}</div><div class="month-grid">`;
+      for (let i = 0; i < 42; i++) {
+        const d = addDays(gridStart, i), dayStr = formatDateStr(d);
+        const items = occMap.get(dayStr) || [];
+        html += `<div class="day-cell ${d.getMonth() !== month ? "other-month" : ""} ${dayStr === todayStr ? "today" : ""} ${(d.getDay() === 0 || d.getDay() === 6) ? "weekend" : ""}" data-day="${dayStr}">
+          <div class="day-header">
+            <span class="day-num">${d.getDate()}</span>
+            <button type="button" class="quick-add" data-quick-add="${dayStr}" title="Добавить">+</button>
+          </div>`;
+
+        items.slice(0, 3).forEach(occ => {
+          const p = getPerson(occ.event.personId);
+          const tm = occ.event.allDay ? "" : `<span class="ev-time">${occ.event.startTime}</span>`;
+          const rec = occ.event.recurrence !== "none" ? "↻ " : "";
+          html += `<div class="ev-pill" style="background:${p.color}" data-ev-id="${occ.event.id}" data-occ-start="${occ.occStart}" data-occ-end="${occ.occEnd}" title="${escapeHtml(p.name + ": " + occ.event.title)}">
+            ${tm}<span>${rec}${escapeHtml(occ.event.title)}</span>
+          </div>`;
+        });
+        if (items.length > 3) html += `<div class="more-link">+ ещё ${items.length - 3}</div>`;
+        html += `</div>`;
+      }
+      container.innerHTML = html + `</div>`;
+
+      container.querySelectorAll("[data-quick-add]").forEach(b => b.addEventListener("click", e => {
+        e.stopPropagation(); openFormModal(null, b.dataset.quickAdd);
+      }));
+      container.querySelectorAll(".ev-pill").forEach(el => el.addEventListener("click", e => {
+        e.stopPropagation(); openDetailModal(el.dataset.evId, el.dataset.occStart, el.dataset.occEnd);
+      }));
+      container.querySelectorAll(".day-cell").forEach(c => c.addEventListener("click", () => openDayModal(c.dataset.day)));
+    }
+
+    function renderWeekView(container, mon, sun) {
+      const occMap = getOccurrencesByDay(mon, sun);
+      const todayStr = formatDateStr(new Date());
+      let html = `<div class="week-grid">`;
+
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(mon, i), dayStr = formatDateStr(d);
+        const items = occMap.get(dayStr) || [];
+        html += `<div class="week-col">
+          <div class="week-col-head ${dayStr === todayStr ? "today" : ""}" data-add-day="${dayStr}">
+            <div class="week-col-day">${WEEKDAYS_SHORT[i]}</div>
+            <div class="week-col-date">${d.getDate()} ${MONTHS_NOM[d.getMonth()].slice(0, 3).toLowerCase()}</div>
+          </div><div class="week-col-body">`;
+
+        if (!items.length) {
+          html += `<div style="font-size:0.78rem;color:#cbd5e1;text-align:center;margin-top:12px;">Нет событий</div>`;
+        } else {
+          items.forEach(occ => {
+            const p = getPerson(occ.event.personId);
+            const tm = occ.event.allDay ? "Весь день" : `${occ.event.startTime}–${occ.event.endTime}`;
+            html += `<div class="week-card" style="border-left-color:${p.color}" data-ev-id="${occ.event.id}" data-occ-start="${occ.occStart}" data-occ-end="${occ.occEnd}">
+              <div class="week-card-meta">${tm} · ${p.name}${occ.event.recurrence !== "none" ? " ↻" : ""}</div>
+              <div class="week-card-title">${escapeHtml(occ.event.title)}</div>
+              ${occ.event.location ? `<div class="week-card-meta">📍 ${escapeHtml(occ.event.location)}</div>` : ""}
+            </div>`;
+          });
+        }
+        html += `</div></div>`;
+      }
+      container.innerHTML = html + `</div>`;
+
+      container.querySelectorAll("[data-add-day]").forEach(el => el.addEventListener("click", () => openFormModal(null, el.dataset.addDay)));
+      container.querySelectorAll(".week-card").forEach(el => el.addEventListener("click", () => openDetailModal(el.dataset.evId, el.dataset.occStart, el.dataset.occEnd)));
+    }
+
+    function renderAgendaView(container, start, end) {
+      const occMap = getOccurrencesByDay(start, end);
+      const todayStr = formatDateStr(new Date());
+      let html = `<div class="agenda-list">`, count = 0;
+
+      for (const [dayStr, items] of occMap.entries()) {
+        if (!items.length) continue;
+        count += items.length;
+        html += `<div><div class="agenda-group-title ${dayStr === todayStr ? "today" : ""}">${dayStr === todayStr ? "Сегодня — " : ""}${formatHumanDate(dayStr)}</div>`;
+        items.forEach(occ => {
+          const ev = occ.event, p = getPerson(ev.personId);
+          html += `<div class="agenda-item" style="border-left-color:${p.color}" data-ev-id="${ev.id}" data-occ-start="${occ.occStart}" data-occ-end="${occ.occEnd}">
+            <div class="agenda-time">${ev.allDay ? "Весь день" : `${ev.startTime} — ${ev.endTime}`}</div>
+            <div class="agenda-main">
+              <div class="agenda-title">${escapeHtml(ev.title)}</div>
+              <div class="agenda-sub">
+                <span class="person-tag" style="background:${p.color}">${p.name}</span>
+                ${ev.location ? `<span>📍 ${escapeHtml(ev.location)}</span>` : ""}
+                ${ev.recurrence !== "none" ? `<span>↻ ${RECURRENCE_LABELS[ev.recurrence]}</span>` : ""}
+                ${ev.notes ? `<span>📎 Доп. инфо</span>` : ""}
+              </div>
+            </div>
+          </div>`;
+        });
+        html += `</div>`;
+      }
+      if (!count) html += `<div class="empty-state">На ближайшие 60 дней событий нет.</div>`;
+      container.innerHTML = html + `</div>`;
+
+      container.querySelectorAll(".agenda-item").forEach(el => el.addEventListener("click", () => openDetailModal(el.dataset.evId, el.dataset.occStart, el.dataset.occEnd)));
+    }
+
+    // --- Модальные окна ---
+    const openModal = id => document.getElementById(id).classList.add("open");
+    const closeModal = id => document.getElementById(id).classList.remove("open");
+
+    function openDayModal(dayStr) {
+      state.selectedDayStr = dayStr;
+      const d = parseDateStr(dayStr);
+      const items = getOccurrencesByDay(d, d).get(dayStr) || [];
+      document.getElementById("dayModalTitle").textContent = formatHumanDate(dayStr);
+
+      const body = document.getElementById("dayModalBody");
+      body.innerHTML = items.length ? items.map(occ => {
+        const ev = occ.event, p = getPerson(ev.personId);
+        return `<div class="agenda-item" style="border-left-color:${p.color}" data-ev-id="${ev.id}" data-occ-start="${occ.occStart}" data-occ-end="${occ.occEnd}">
+          <div class="agenda-time">${ev.allDay ? "Весь день" : `${ev.startTime} — ${ev.endTime}`}</div>
+          <div class="agenda-main">
+            <div class="agenda-title">${escapeHtml(ev.title)}</div>
+            <div class="agenda-sub">
+              <span class="person-tag" style="background:${p.color}">${p.name}</span>
+              ${ev.location ? `<span>📍 ${escapeHtml(ev.location)}</span>` : ""}
+              ${ev.recurrence !== "none" ? `<span>↻ ${RECURRENCE_LABELS[ev.recurrence]}</span>` : ""}
+            </div>
+          </div>
+        </div>`;
+      }).join("") : `<div class="empty-state" style="padding:24px 0">На этот день событий нет.</div>`;
+
+      body.querySelectorAll(".agenda-item").forEach(el => el.addEventListener("click", () => {
+        closeModal("dayModal");
+        openDetailModal(el.dataset.evId, el.dataset.occStart, el.dataset.occEnd);
+      }));
+      document.getElementById("dayModalAddBtn").onclick = () => {
+        closeModal("dayModal"); openFormModal(null, dayStr);
+      };
+      openModal("dayModal");
+    }
+
+    function openDetailModal(id, occStartStr, occEndStr) {
+      const ev = state.events.find(e => e.id === id);
+      if (!ev) return;
+      const p = getPerson(ev.personId);
+
+      document.getElementById("detailModalTitle").textContent = ev.title;
+      const sDisp = occStartStr || ev.startDate;
+      const eDisp = occEndStr || ev.endDate;
+      const dateStr = ev.allDay
+        ? (sDisp === eDisp ? `${formatHumanDate(sDisp)} (весь день)` : `${formatHumanDate(sDisp)} — ${formatHumanDate(eDisp)}`)
+        : (sDisp === eDisp
+            ? `${formatHumanDate(sDisp)}, ${ev.startTime} — ${ev.endTime}`
+            : `${formatHumanDate(sDisp)} ${ev.startTime} — ${formatHumanDate(eDisp)} ${ev.endTime}`);
+
+      const mapLink = ev.location && !/^https?:\/\//i.test(ev.location)
+        ? ` <a href="https://yandex.ru/maps/?text=${encodeURIComponent(ev.location)}" target="_blank" rel="noopener noreferrer" style="font-size:0.84rem">(на карте ↗)</a>`
+        : "";
+
+      document.getElementById("detailModalBody").innerHTML = `
+        <div class="detail-row">
+          <span class="person-tag" style="background:${p.color};font-size:0.84rem;padding:4px 11px;">${p.name}</span>
+        </div>
+        <div class="detail-row">
+          <div class="detail-label">Дата и время</div>
+          <div>${dateStr}</div>
+        </div>
+        ${ev.recurrence !== "none" ? `
+          <div class="detail-row">
+            <div class="detail-label">Повторение</div>
+            <div>↻ ${RECURRENCE_LABELS[ev.recurrence]}${ev.repeatUntil ? ` (до ${formatShortDate(ev.repeatUntil)} ${parseDateStr(ev.repeatUntil).getFullYear()})` : ""}</div>
+          </div>` : ""}
+        ${ev.location ? `
+          <div class="detail-row">
+            <div class="detail-label">Место</div>
+            <div>📍 ${linkifyText(ev.location)}${mapLink}</div>
+          </div>` : ""}
+        ${ev.notes ? `
+          <div class="detail-row">
+            <div class="detail-label">Доп. информация (билеты, документы)</div>
+            <div class="detail-notes">${linkifyText(ev.notes)}</div>
+          </div>` : ""}
+      `;
+
+      const footer = document.getElementById("detailModalFooter");
+      footer.innerHTML = `
+        ${ev.recurrence !== "none" ? `<button type="button" class="btn-danger btn-sm" id="delSingleBtn">Удалить только этот день</button>` : ""}
+        <button type="button" class="btn-danger" id="delAllBtn">${ev.recurrence !== "none" ? "Удалить всю серию" : "Удалить"}</button>
+        <button type="button" class="btn-primary" id="editEvBtn">Изменить</button>
+        <button type="button" data-close="detailModal">Закрыть</button>
+      `;
+
+      footer.querySelector("[data-close]").onclick = () => closeModal("detailModal");
+      footer.querySelector("#editEvBtn").onclick = () => { closeModal("detailModal"); openFormModal(ev); };
+      footer.querySelector("#delAllBtn").onclick = () => {
+        if (confirm(`Удалить событие «${ev.title}»?`)) {
+          deleteEvent(ev.id); closeModal("detailModal");
+        }
+      };
+      const delSingle = footer.querySelector("#delSingleBtn");
+      if (delSingle) {
+        delSingle.onclick = () => {
+          if (confirm(`Исключить «${ev.title}» только за ${formatShortDate(sDisp)}?`)) {
+            excludeOccurrence(ev.id, sDisp); closeModal("detailModal");
+          }
+        };
+      }
+      openModal("detailModal");
+    }
+
+    function openFormModal(ev = null, defaultDateStr = null) {
+      const isEdit = Boolean(ev);
+      const today = defaultDateStr || formatDateStr(new Date());
+
+      document.getElementById("formModalTitle").textContent = isEdit ? "Редактировать событие" : "Новое событие";
+      document.getElementById("evId").value = isEdit ? ev.id : "";
+      document.getElementById("evTitle").value = isEdit ? ev.title : "";
+      document.getElementById("evAllDay").checked = isEdit ? ev.allDay : false;
+      document.getElementById("evStartDate").value = isEdit ? ev.startDate : today;
+      document.getElementById("evStartTime").value = isEdit ? ev.startTime : "10:00";
+      document.getElementById("evEndDate").value = isEdit ? ev.endDate : today;
+      document.getElementById("evEndTime").value = isEdit ? ev.endTime : "11:00";
+      document.getElementById("evLocation").value = isEdit ? ev.location : "";
+      document.getElementById("evRecurrence").value = isEdit ? ev.recurrence : "none";
+      document.getElementById("evRepeatUntil").value = isEdit ? ev.repeatUntil : "";
+      document.getElementById("evNotes").value = isEdit ? ev.notes : "";
+
+      const personId = isEdit ? ev.personId : (state.activePeople.size === 1 ? [...state.activePeople][0] : PEOPLE[0].id);
+      const radio = document.querySelector(`input[name="evPerson"][value="${personId}"]`);
+      if (radio) radio.checked = true;
+
+      toggleTimeFields();
+      toggleRepeatUntil();
+      openModal("formModal");
+      setTimeout(() => document.getElementById("evTitle").focus(), 50);
+    }
+
+    function toggleTimeFields() {
+      const hide = document.getElementById("evAllDay").checked;
+      document.getElementById("startTimeWrap").style.display = hide ? "none" : "block";
+      document.getElementById("endTimeWrap").style.display = hide ? "none" : "block";
+    }
+    function toggleRepeatUntil() {
+      const show = document.getElementById("evRecurrence").value !== "none";
+      document.getElementById("repeatUntilWrap").style.display = show ? "block" : "none";
+    }
+
+    // --- Обработчики событий ---
+    document.getElementById("addEventBtn").addEventListener("click", () => openFormModal());
+    document.getElementById("evAllDay").addEventListener("change", toggleTimeFields);
+    document.getElementById("evRecurrence").addEventListener("change", toggleRepeatUntil);
+    document.getElementById("evStartDate").addEventListener("change", e => {
+      const endEl = document.getElementById("evEndDate");
+      if (!endEl.value || endEl.value < e.target.value) endEl.value = e.target.value;
+    });
+
+    document.getElementById("eventForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const id = document.getElementById("evId").value || generateId();
+      const existing = state.events.find(x => x.id === id);
+      const startDate = document.getElementById("evStartDate").value;
+      const endDate = document.getElementById("evEndDate").value;
+      const allDay = document.getElementById("evAllDay").checked;
+      const startTime = document.getElementById("evStartTime").value || "10:00";
+      const endTime = document.getElementById("evEndTime").value || "11:00";
+
+      if (endDate < startDate || (!allDay && endDate === startDate && endTime < startTime)) {
+        alert("Дата/время окончания не может быть раньше начала.");
+        return;
+      }
+
+      saveEvent({
+        id,
+        personId: document.querySelector('input[name="evPerson"]:checked').value,
+        title: document.getElementById("evTitle").value.trim(),
+        allDay,
+        startDate,
+        startTime,
+        endDate,
+        endTime,
+        location: document.getElementById("evLocation").value.trim(),
+        recurrence: document.getElementById("evRecurrence").value,
+        repeatUntil: document.getElementById("evRepeatUntil").value,
+        notes: document.getElementById("evNotes").value.trim(),
+        exceptions: existing ? (existing.exceptions || []) : []
+      });
+      closeModal("formModal");
+    });
+
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      if (state.view === "month") state.anchorDate = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth() - 1, 1);
+      else if (state.view === "week") state.anchorDate = addDays(state.anchorDate, -7);
+      else state.anchorDate = addDays(state.anchorDate, -30);
+      render();
+    });
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      /html> (state.view === "month") state.anchorDate = new Date(state.anchorDate.getFullYear(), state.anchorDate.getMonth() + 1, 1);
+      else if (state.view === "week") state.anchorDate = addDays(state.anchorDate, 7);
+      else state.anchorDate = addDays(state.anchorDate, 30);
+      render();
+    });
+    document.getElementById("todayBtn").addEventListener("click", () => {
+      state.anchorDate = new Date();
+      render();
+    });
+
+    document.querySelectorAll(".view-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".view-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.view = btn.dataset.view;
+        render();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", e => {
+      state.search = e.target.value;
+      render();
+    });
+
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll(".modal-backdrop").forEach(bg => {
+      bg.addEventListener("click", e => { if (e.target === bg) bg.classList.remove("open"); });
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+    });
+
+    // Экспорт / Импорт JSON
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state.events, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `calendar-backup-${formatDateStr(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    document.getElementById("importInput").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const arr = JSON.parse(reader.result);
+          if (!Array.isArray(arr)) throw new Error();
+          arr.forEach(ev => saveEvent(ev));
+          alert(`Импортировано событий: ${arr.length}`);
+        } catch {
+          alert("Некорректный JSON-файл.");
+        }
+        e.target.value = "";
+      };
+      reader.readAsText(file);
+    });
+
+    // Старт
+    renderFilters();
+    renderPersonSelector();
+    initStorage();
+  </script>
+</body>
+</html>
