@@ -89,9 +89,14 @@
       padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--border);
       background: var(--surface); font-size: 0.86rem; font-weight: 600; cursor: pointer;
       display: inline-flex; align-items: center; gap: 7px; user-select: none;
-      opacity: 0.45; transition: 0.15s ease;
+      opacity: 0.62; transition: 0.15s ease;
     }
-    .filter-chip.active { opacity: 1; background: var(--surface-2); }
+    .filter-chip:hover { opacity: 0.9; }
+    .filter-chip.active {
+      opacity: 1;
+      background: var(--surface-2);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
     .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 
     .calendar-card {
@@ -379,6 +384,7 @@
                 <option value="daily">Ежедневно</option>
                 <option value="weekdays">По будням (Пн–Пт)</option>
                 <option value="weekends">По выходным (Сб–Вс)</option>
+                <option value="weekly">Еженедельно</option>
                 <option value="monthly">Ежемесячно</option>
                 <option value="yearly">Ежегодно</option>
               </select>
@@ -410,18 +416,16 @@
   <script>
     // =========================================================================
     // ОБЛАЧНАЯ СИНХРОНИЗАЦИЯ (Firebase Realtime Database)
-    // Вставьте свой firebaseConfig из консоли Firebase, чтобы изменения видели все.
-    // Если оставить пустым — работает локально через localStorage.
     // =========================================================================
     const FIREBASE_CONFIG = {
-    apiKey: "AIzaSyCrq_DYgW1k1ZIl8KXZMhPLnzL3FfcirWA",
-    authDomain: "ssss-453bb.firebaseapp.com",
-    databaseURL: "https://ssss-453bb-default-rtdb.firebaseio.com",
-    projectId: "ssss-453bb",
-    storageBucket: "ssss-453bb.firebasestorage.app",
-    messagingSenderId: "962743736000",
-    appId: "1:962743736000:web:77f06ea0428988df6f7f25",
-    measurementId: "G-RY81QRCTCX"
+      apiKey: "AIzaSyCrq_DYgW1k1ZIl8KXZMhPLnzL3FfcirWA",
+      authDomain: "ssss-453bb.firebaseapp.com",
+      databaseURL: "https://ssss-453bb-default-rtdb.firebaseio.com",
+      projectId: "ssss-453bb",
+      storageBucket: "ssss-453bb.firebasestorage.app",
+      messagingSenderId: "962743736000",
+      appId: "1:962743736000:web:77f06ea0428988df6f7f25",
+      measurementId: "G-RY81QRCTCX"
     };
 
     const PEOPLE = [
@@ -436,6 +440,7 @@
       daily: "Ежедневно",
       weekdays: "По будням (Пн–Пт)",
       weekends: "По выходным (Сб–Вс)",
+      weekly: "Еженедельно",
       monthly: "Ежемесячно",
       yearly: "Ежегодно"
     };
@@ -455,7 +460,8 @@
       search: "",
       dbRef: null,
       isOnline: false,
-      selectedDayStr: null
+      selectedDayStr: null,
+      autoNextDay: false
     };
 
     // --- Работа с датами ---
@@ -597,6 +603,9 @@
       if (ev.recurrence === "weekends") return dow === 0 || dow === 6;
 
       const orig = parseDateStr(ev.startDate);
+      if (ev.recurrence === "weekly") {
+        return dow === orig.getDay();
+      }
       if (ev.recurrence === "monthly") {
         return d.getDate() === Math.min(orig.getDate(), daysInMonth(d.getFullYear(), d.getMonth()));
       }
@@ -659,9 +668,9 @@
       const box = document.getElementById("personFilters");
       const allOn = state.activePeople.size === PEOPLE.length;
       box.innerHTML =
-        `<button type="button" class="filter-chip ${allOn ? "active" : ""}" data-person="all">Все (4)</button>` +
+        `<button type="button" class="filter-chip ${allOn ? "active" : ""}" data-person="all" style="border-color:${allOn ? "var(--primary)" : "var(--border)"}">Все (4)</button>` +
         PEOPLE.map(p => {
-          const on = state.activePeople.has(p.id);
+          const on = !allOn && state.activePeople.has(p.id);
           return `<button type="button" class="filter-chip ${on ? "active" : ""}" data-person="${p.id}" style="border-color:${on ? p.color : "var(--border)"}">
             <span class="dot" style="background:${p.color}"></span>${p.name}
           </button>`;
@@ -670,9 +679,11 @@
       box.querySelectorAll(".filter-chip").forEach(btn => {
         btn.addEventListener("click", () => {
           const id = btn.dataset.person;
-          if (id === "all") state.activePeople = new Set(PEOPLE.map(p => p.id));
-          else if (state.activePeople.has(id) && state.activePeople.size > 1) state.activePeople.delete(id);
-          else state.activePeople.add(id);
+          if (id === "all") {
+            state.activePeople = new Set(PEOPLE.map(p => p.id));
+          } else {
+            state.activePeople = new Set([id]);
+          }
           renderFilters();
           render();
         });
@@ -919,6 +930,7 @@
     function openFormModal(ev = null, defaultDateStr = null) {
       const isEdit = Boolean(ev);
       const today = defaultDateStr || formatDateStr(new Date());
+      state.autoNextDay = false;
 
       document.getElementById("formModalTitle").textContent = isEdit ? "Редактировать событие" : "Новое событие";
       document.getElementById("evId").value = isEdit ? ev.id : "";
@@ -953,13 +965,49 @@
       document.getElementById("repeatUntilWrap").style.display = show ? "block" : "none";
     }
 
+    function syncEndTimePlusHour() {
+      const startTimeVal = document.getElementById("evStartTime").value;
+      if (!/^\d{2}:\d{2}$/.test(startTimeVal)) return;
+
+      const [h, m] = startTimeVal.split(":").map(Number);
+      const endTotal = h * 60 + m + 60;
+      const startDateEl = document.getElementById("evStartDate");
+      const endDateEl = document.getElementById("evEndDate");
+      const endTimeEl = document.getElementById("evEndTime");
+
+      if (endTotal >= 1440) {
+        const nextTotal = endTotal - 1440;
+        endTimeEl.value = `${pad(Math.floor(nextTotal / 60))}:${pad(nextTotal % 60)}`;
+        if (startDateEl.value && (!endDateEl.value || endDateEl.value <= startDateEl.value)) {
+          endDateEl.value = formatDateStr(addDays(parseDateStr(startDateEl.value), 1));
+          state.autoNextDay = true;
+        }
+      } else {
+        endTimeEl.value = `${pad(Math.floor(endTotal / 60))}:${pad(endTotal % 60)}`;
+        if (state.autoNextDay && startDateEl.value) {
+          endDateEl.value = startDateEl.value;
+          state.autoNextDay = false;
+        }
+      }
+    }
+
     // --- Обработчики событий ---
     document.getElementById("addEventBtn").addEventListener("click", () => openFormModal());
     document.getElementById("evAllDay").addEventListener("change", toggleTimeFields);
     document.getElementById("evRecurrence").addEventListener("change", toggleRepeatUntil);
+    document.getElementById("evStartTime").addEventListener("input", syncEndTimePlusHour);
+    document.getElementById("evStartTime").addEventListener("change", syncEndTimePlusHour);
+    document.getElementById("evEndDate").addEventListener("change", () => {
+      state.autoNextDay = false;
+    });
     document.getElementById("evStartDate").addEventListener("change", e => {
       const endEl = document.getElementById("evEndDate");
-      if (!endEl.value || endEl.value < e.target.value) endEl.value = e.target.value;
+      if (!e.target.value) return;
+      if (state.autoNextDay) {
+        endEl.value = formatDateStr(addDays(parseDateStr(e.target.value), 1));
+      } else if (!endEl.value || endEl.value < e.target.value) {
+        endEl.value = e.target.value;
+      }
     });
 
     document.getElementById("eventForm").addEventListener("submit", e => {
