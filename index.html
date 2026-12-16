@@ -461,7 +461,8 @@
       dbRef: null,
       isOnline: false,
       selectedDayStr: null,
-      autoNextDay: false
+      autoNextDay: false,
+      modalHistoryPushed: false
     };
 
     // --- Работа с датами ---
@@ -822,9 +823,45 @@
       container.querySelectorAll(".agenda-item").forEach(el => el.addEventListener("click", () => openDetailModal(el.dataset.evId, el.dataset.occStart, el.dataset.occEnd)));
     }
 
-    // --- Модальные окна ---
-    const openModal = id => document.getElementById(id).classList.add("open");
-    const closeModal = id => document.getElementById(id).classList.remove("open");
+    // --- Модальные окна и системный жест «Назад» ---
+    if (history.state && history.state.calendarModal) {
+      history.replaceState(null, "");
+    }
+
+    function openModal(id) {
+      document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+      document.getElementById(id).classList.add("open");
+      if (!state.modalHistoryPushed) {
+        history.pushState({ calendarModal: true }, "");
+        state.modalHistoryPushed = true;
+      }
+    }
+
+    function closeModal(id, fromPopstate = false) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove("open");
+      const anyOpen = Boolean(document.querySelector(".modal-backdrop.open"));
+      if (!anyOpen && state.modalHistoryPushed) {
+        state.modalHistoryPushed = false;
+        if (!fromPopstate) history.back();
+      }
+    }
+
+    function closeAllModals(fromPopstate = false) {
+      document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+      if (state.modalHistoryPushed) {
+        state.modalHistoryPushed = false;
+        if (!fromPopstate) history.back();
+      }
+    }
+
+    window.addEventListener("popstate", () => {
+      if (document.querySelector(".modal-backdrop.open")) {
+        closeAllModals(true);
+      } else {
+        state.modalHistoryPushed = false;
+      }
+    });
 
     function openDayModal(dayStr) {
       state.selectedDayStr = dayStr;
@@ -849,11 +886,10 @@
       }).join("") : `<div class="empty-state" style="padding:24px 0">На этот день событий нет.</div>`;
 
       body.querySelectorAll(".agenda-item").forEach(el => el.addEventListener("click", () => {
-        closeModal("dayModal");
         openDetailModal(el.dataset.evId, el.dataset.occStart, el.dataset.occEnd);
       }));
       document.getElementById("dayModalAddBtn").onclick = () => {
-        closeModal("dayModal"); openFormModal(null, dayStr);
+        openFormModal(null, dayStr);
       };
       openModal("dayModal");
     }
@@ -910,7 +946,7 @@
       `;
 
       footer.querySelector("[data-close]").onclick = () => closeModal("detailModal");
-      footer.querySelector("#editEvBtn").onclick = () => { closeModal("detailModal"); openFormModal(ev); };
+      footer.querySelector("#editEvBtn").onclick = () => { openFormModal(ev); };
       footer.querySelector("#delAllBtn").onclick = () => {
         if (confirm(`Удалить событие «${ev.title}»?`)) {
           deleteEvent(ev.id); closeModal("detailModal");
@@ -1078,10 +1114,12 @@
       btn.addEventListener("click", () => closeModal(btn.dataset.close));
     });
     document.querySelectorAll(".modal-backdrop").forEach(bg => {
-      bg.addEventListener("click", e => { if (e.target === bg) bg.classList.remove("open"); });
+      bg.addEventListener("click", e => { if (e.target === bg) closeModal(bg.id); });
     });
     document.addEventListener("keydown", e => {
-      if (e.key === "Escape") document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+      if (e.key === "Escape" && document.querySelector(".modal-backdrop.open")) {
+        closeAllModals();
+      }
     });
 
     // Экспорт / Импорт JSON
