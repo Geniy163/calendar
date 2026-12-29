@@ -3,9 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#f4f6f9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)" />
   <title>Общий календарь</title>
   <style>
     :root {
+      color-scheme: light;
       --bg: #f4f6f9;
       --surface: #ffffff;
       --surface-2: #f8fafc;
@@ -13,10 +17,73 @@
       --text: #0f172a;
       --muted: #64748b;
       --primary: #2563eb;
+      --primary-fill: #2563eb;
       --primary-hover: #1d4ed8;
-      --danger: #dc2626;
+      --on-primary: #ffffff;
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+      --danger-hover: #fee2e2;
+      --danger-border: #fecaca;
+      --warning-bg: #fef3c7;
+      --warning-text: #92400e;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --focus: #bfdbfe;
+      --label: #334155;
+      --outside-bg: #fafafa;
+      --outside-text: #64748b;
+      --weekend-bg: #fcfcfd;
+      --hover-bg: #f1f5f9;
+      --today-bg: #eff6ff;
+      --overlay: rgba(15, 23, 42, 0.48);
+      /* Сохраняем цвета участников; для плашек используем оттенки с читаемым белым текстом. */
+      --person-alexey: #2563eb;
+      --person-ivan: #059669;
+      --person-anastasia: #db2777;
+      --person-evgeny: #d97706;
+      --person-alexey-badge: #1d4ed8;
+      --person-ivan-badge: #047857;
+      --person-anastasia-badge: #be185d;
+      --person-evgeny-badge: #b45309;
+      --on-person-badge: #ffffff;
       --radius: 12px;
       --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #111827;
+        --surface: #1f2937;
+        --surface-2: #273549;
+        --border: #42526a;
+        --text: #f1f5f9;
+        --muted: #b4c0d0;
+        --primary: #93c5fd;
+        --primary-fill: #1d4ed8;
+        --primary-hover: #1e40af;
+        --danger: #fca5a5;
+        --danger-bg: #381c25;
+        --danger-hover: #54212c;
+        --danger-border: #8b3c48;
+        --warning-bg: #422b13;
+        --warning-text: #fde68a;
+        --success-bg: #133a2b;
+        --success-text: #86efac;
+        --focus: #93c5fd;
+        --label: #d5deeb;
+        --outside-bg: #192231;
+        --outside-text: #a0aec0;
+        --weekend-bg: #222e40;
+        --hover-bg: #303e54;
+        --today-bg: #23395d;
+        --overlay: rgba(0, 0, 0, 0.65);
+        --person-alexey: #78a9ff;
+        --person-ivan: #34d399;
+        --person-anastasia: #f472b6;
+        --person-evgeny: #fbbf24;
+        --shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+      }
     }
 
     * { box-sizing: border-box; }
@@ -38,9 +105,9 @@
     .brand h1 { margin: 0; font-size: 1.35rem; font-weight: 700; }
     .sync-badge {
       font-size: 0.78rem; padding: 4px 10px; border-radius: 999px;
-      font-weight: 600; background: #fef3c7; color: #92400e;
+      font-weight: 600; background: var(--warning-bg); color: var(--warning-text);
     }
-    .sync-badge.online { background: #dcfce7; color: #166534; }
+    .sync-badge.online { background: var(--success-bg); color: var(--success-text); }
     .top-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
     button, .btn {
@@ -50,10 +117,10 @@
       gap: 6px; font-size: 0.9rem; font-weight: 500;
     }
     button:hover, .btn:hover { background: var(--surface-2); }
-    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary { background: var(--primary-fill); color: var(--on-primary); border-color: var(--primary-fill); }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-danger { background: #fef2f2; color: var(--danger); border-color: #fecaca; }
-    .btn-danger:hover { background: #fee2e2; }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+    .btn-danger:hover { background: var(--danger-hover); }
     .btn-sm { padding: 5px 10px; font-size: 0.82rem; }
 
     .controls {
@@ -80,9 +147,10 @@
     .search-box { flex: 1; min-width: 190px; max-width: 300px; }
     .search-box input {
       width: 100%; padding: 8px 12px; border: 1px solid var(--border);
-      border-radius: 9px; font: inherit; font-size: 0.9rem; background: var(--surface-2);
+      border-radius: 9px; font: inherit; font-size: 0.9rem; background: var(--surface-2); color: var(--text);
     }
-    .search-box input:focus { outline: 2px solid #bfdbfe; border-color: var(--primary); background: #fff; }
+    .search-box input:focus { outline: 2px solid var(--focus); border-color: var(--primary); background: var(--surface); }
+    input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 
     .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .filter-chip {
@@ -113,10 +181,10 @@
       padding: 6px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; min-width: 0;
     }
     .day-cell:nth-child(7n) { border-right: none; }
-    .day-cell:hover { background: #f8fafc; }
-    .day-cell.other-month { background: #fafafa; color: #94a3b8; }
-    .day-cell.weekend { background: #fcfcfd; }
-    .day-cell.today .day-num { background: var(--primary); color: #fff; }
+    .day-cell:hover { background: var(--surface-2); }
+    .day-cell.weekend { background: var(--weekend-bg); }
+    .day-cell.other-month { background: var(--outside-bg); color: var(--outside-text); }
+    .day-cell.today .day-num { background: var(--primary-fill); color: var(--on-primary); }
     .day-header { display: flex; align-items: center; justify-content: space-between; }
     .day-num {
       font-size: 0.85rem; font-weight: 700; width: 26px; height: 26px;
@@ -128,12 +196,12 @@
     }
     .day-cell:hover .quick-add { opacity: 1; }
     .ev-pill {
-      font-size: 0.77rem; padding: 3px 6px; border-radius: 6px; color: #fff;
+      font-size: 0.77rem; padding: 3px 6px; border-radius: 6px; color: var(--on-person-badge);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       cursor: pointer; display: flex; align-items: center; gap: 4px; font-weight: 500;
     }
     .ev-pill:hover { filter: brightness(0.92); }
-    .ev-time { opacity: 0.88; font-size: 0.72rem; }
+    .ev-time { font-size: 0.72rem; }
     .more-link { font-size: 0.75rem; color: var(--primary); font-weight: 600; padding: 2px 4px; }
 
     /* Неделя */
@@ -144,7 +212,7 @@
       padding: 10px 8px; background: var(--surface-2); border-bottom: 1px solid var(--border);
       text-align: center; cursor: pointer;
     }
-    .week-col-head.today { background: #eff6ff; color: var(--primary); }
+    .week-col-head.today { background: var(--today-bg); color: var(--primary); }
     .week-col-day { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
     .week-col-date { font-size: 1.05rem; font-weight: 700; }
     .week-col-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
@@ -152,7 +220,7 @@
       padding: 8px; border-radius: 9px; border-left: 4px solid var(--primary);
       background: var(--surface-2); cursor: pointer; font-size: 0.83rem;
     }
-    .week-card:hover { background: #f1f5f9; }
+    .week-card:hover { background: var(--hover-bg); }
     .week-card-title { font-weight: 700; margin: 2px 0; word-break: break-word; }
     .week-card-meta { font-size: 0.75rem; color: var(--muted); }
 
@@ -175,13 +243,13 @@
     .agenda-sub { font-size: 0.83rem; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 10px; }
     .person-tag {
       display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem;
-      font-weight: 700; padding: 2px 8px; border-radius: 999px; color: #fff;
+      font-weight: 700; padding: 2px 8px; border-radius: 999px; color: var(--on-person-badge);
     }
     .empty-state { text-align: center; padding: 48px 16px; color: var(--muted); }
 
     /* Модалки */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.48);
+      position: fixed; inset: 0; background: var(--overlay);
       display: none; align-items: center; justify-content: center; padding: 16px; z-index: 1000;
     }
     .modal-backdrop.open { display: flex; }
@@ -203,14 +271,14 @@
 
     /* Форма */
     .form-group { margin-bottom: 13px; }
-    .form-group label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 5px; color: #334155; }
+    .form-group label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 5px; color: var(--label); }
     .form-group input[type="text"],
     .form-group input[type="date"],
     .form-group input[type="time"],
     .form-group select,
     .form-group textarea {
       width: 100%; padding: 9px 11px; border: 1px solid var(--border);
-      border-radius: 9px; font: inherit; font-size: 0.92rem; background: #fff;
+      border-radius: 9px; font: inherit; font-size: 0.92rem; background: var(--surface); color: var(--text);
     }
     .form-group textarea { min-height: 92px; resize: vertical; }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -224,7 +292,8 @@
     }
     .person-option input:checked + span {
       border-color: var(--sel-color);
-      background: color-mix(in srgb, var(--sel-color) 11%, white);
+      background: var(--surface-2);
+      background: color-mix(in srgb, var(--sel-color) 14%, var(--surface));
     }
 
     .detail-row { margin-bottom: 12px; font-size: 0.94rem; }
@@ -236,7 +305,7 @@
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: 10px; padding: 10px 12px; word-break: break-word;
     }
-    .detail-notes a { color: var(--primary); }
+    .detail-row a { color: var(--primary); }
 
     @media (max-width: 860px) {
       .app { padding: 10px; }
@@ -429,10 +498,10 @@
     };
 
     const PEOPLE = [
-      { id: "alexey",    name: "Алексей",   color: "#2563eb" },
-      { id: "ivan",      name: "Иван",      color: "#059669" },
-      { id: "anastasia", name: "Анастасия", color: "#db2777" },
-      { id: "evgeny",    name: "Евгений",   color: "#d97706" }
+      { id: "alexey",    name: "Алексей",   color: "var(--person-alexey)" },
+      { id: "ivan",      name: "Иван",      color: "var(--person-ivan)" },
+      { id: "anastasia", name: "Анастасия", color: "var(--person-anastasia)" },
+      { id: "evgeny",    name: "Евгений",   color: "var(--person-evgeny)" }
     ];
 
     const RECURRENCE_LABELS = {
@@ -738,7 +807,7 @@
           const p = getPerson(occ.event.personId);
           const tm = occ.event.allDay ? "" : `<span class="ev-time">${occ.event.startTime}</span>`;
           const rec = occ.event.recurrence !== "none" ? "↻ " : "";
-          html += `<div class="ev-pill" style="background:${p.color}" data-ev-id="${occ.event.id}" data-occ-start="${occ.occStart}" data-occ-end="${occ.occEnd}" title="${escapeHtml(p.name + ": " + occ.event.title)}">
+          html += `<div class="ev-pill" style="background:var(--person-${p.id}-badge)" data-ev-id="${occ.event.id}" data-occ-start="${occ.occStart}" data-occ-end="${occ.occEnd}" title="${escapeHtml(p.name + ": " + occ.event.title)}">
             ${tm}<span>${rec}${escapeHtml(occ.event.title)}</span>
           </div>`;
         });
@@ -771,7 +840,7 @@
           </div><div class="week-col-body">`;
 
         if (!items.length) {
-          html += `<div style="font-size:0.78rem;color:#cbd5e1;text-align:center;margin-top:12px;">Нет событий</div>`;
+          html += `<div style="font-size:0.78rem;color:var(--muted);text-align:center;margin-top:12px;">Нет событий</div>`;
         } else {
           items.forEach(occ => {
             const p = getPerson(occ.event.personId);
@@ -807,7 +876,7 @@
             <div class="agenda-main">
               <div class="agenda-title">${escapeHtml(ev.title)}</div>
               <div class="agenda-sub">
-                <span class="person-tag" style="background:${p.color}">${p.name}</span>
+                <span class="person-tag" style="background:var(--person-${p.id}-badge)">${p.name}</span>
                 ${ev.location ? `<span>📍 ${escapeHtml(ev.location)}</span>` : ""}
                 ${ev.recurrence !== "none" ? `<span>↻ ${RECURRENCE_LABELS[ev.recurrence]}</span>` : ""}
                 ${ev.notes ? `<span>📎 Доп. инфо</span>` : ""}
@@ -877,7 +946,7 @@
           <div class="agenda-main">
             <div class="agenda-title">${escapeHtml(ev.title)}</div>
             <div class="agenda-sub">
-              <span class="person-tag" style="background:${p.color}">${p.name}</span>
+              <span class="person-tag" style="background:var(--person-${p.id}-badge)">${p.name}</span>
               ${ev.location ? `<span>📍 ${escapeHtml(ev.location)}</span>` : ""}
               ${ev.recurrence !== "none" ? `<span>↻ ${RECURRENCE_LABELS[ev.recurrence]}</span>` : ""}
             </div>
@@ -914,7 +983,7 @@
 
       document.getElementById("detailModalBody").innerHTML = `
         <div class="detail-row">
-          <span class="person-tag" style="background:${p.color};font-size:0.84rem;padding:4px 11px;">${p.name}</span>
+          <span class="person-tag" style="background:var(--person-${p.id}-badge);font-size:0.84rem;padding:4px 11px;">${p.name}</span>
         </div>
         <div class="detail-row">
           <div class="detail-label">Дата и время</div>
